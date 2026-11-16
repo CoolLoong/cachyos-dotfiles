@@ -173,7 +173,7 @@ binds {
 // https://github.com/YaLTeR/niri/wiki/Configuration:-Miscellaneous#spawn-sh-at-startup
 
     spawn-sh-at-startup "/usr/lib/polkit-kde-authentication-agent-1 &" // Polkit
-    spawn-sh-at-startup "if command -v noctalia-patched >/dev/null 2>&1; then exec noctalia-patched; else exec noctalia; fi"
+    spawn-at-startup "systemctl" "--user" "start" "noctalia-shell-patched.service"
     spawn-sh-at-startup "fcitx5 -d"
     spawn-sh-at-startup "wl-paste --watch cliphist store"
     spawn-at-startup "~/.config/niri/feishu-startup.sh"
@@ -305,4 +305,4 @@ window-rule {
 }
 
 // Tern portal file chooser: floating dialogs only.
-include "/usr/share/tern/tern-file-chooser.kdl"
+include "tern-file-chooser.kdl"
