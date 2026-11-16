@@ -1,12 +1,13 @@
 diff --git a/VERSION b/VERSION
-index 03f488b..83ac5a3 100644
+index c7ba1e87f75e58e994d02239be59a52cf6eee389..937e36fd5c10f5b1193934e7046e23e9f0f99e37 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
--5.3.0
-+5.3.0+local.2
+-5.5.0
+\ No newline at end of file
++5.5.0+local.1
 diff --git a/assets/translations/en.json b/assets/translations/en.json
-index b9de2db..ef7b622 100644
+index 4fa12b38b163040013502a0eb5cdd61cc9471e61..3358c3a19514a5dd1025d99775a260f947a42dac 100644
 --- a/assets/translations/en.json
 +++ b/assets/translations/en.json
 @@ -1,4 +1,16 @@
@@ -26,7 +27,7 @@ index b9de2db..ef7b622 100644
    "auth": {
      "fingerprint": {
        "disconnected": "Fingerprint reader disconnected",
-@@ -4405,6 +4417,10 @@
+@@ -4731,6 +4743,10 @@
            "description": "Number of tray icons per row in the drawer panel",
            "label": "Drawer Columns"
          },
@@ -38,7 +39,7 @@ index b9de2db..ef7b622 100644
            "description": "Size of tray icons inside the drawer panel in pixels",
            "label": "Drawer Icon Size"
 diff --git a/assets/translations/zh-Hans.json b/assets/translations/zh-Hans.json
-index 43fd921..40043ad 100644
+index a77d4cb085b1c085c270ec22b31bc75c992b6fb3..7a9fce66d0b268574cb47dda1a954433d665da65 100644
 --- a/assets/translations/zh-Hans.json
 +++ b/assets/translations/zh-Hans.json
 @@ -1,4 +1,16 @@
@@ -58,7 +59,7 @@ index 43fd921..40043ad 100644
    "auth": {
      "fingerprint": {
        "disconnected": "指纹识别器已断开连接",
-@@ -4283,6 +4295,10 @@
+@@ -4638,6 +4650,10 @@
            "description": "抽屉面板中每行显示的托盘图标数量",
            "label": "抽屉列数"
          },
@@ -69,25 +70,88 @@ index 43fd921..40043ad 100644
          "drawer-item-size": {
            "description": "抽屉面板中托盘图标的大小（像素）",
            "label": "抽屉图标大小"
+diff --git a/lib/ui/controls/segmented.cpp b/lib/ui/controls/segmented.cpp
+index 0bac0ac2dcd6e9440efbefefc02bd041f5818537..15f59ced2c04e35b944baaa1760f383e3ab594ac 100644
+--- a/lib/ui/controls/segmented.cpp
++++ b/lib/ui/controls/segmented.cpp
+@@ -112,6 +112,19 @@ void Segmented::setCompact(bool compact) {
+   markLayoutDirty();
+ }
+ 
++void Segmented::setWrap(bool wrapOptions) {
++  if (wrap() == wrapOptions) {
++    return;
++  }
++  Flex::setWrap(wrapOptions);
++  for (Separator* separator : m_separators) {
++    separator->setVisible(!wrapOptions);
++    separator->setParticipatesInLayout(!wrapOptions);
++  }
++  applyOuterStyle();
++  refreshVariants();
++}
++
+ void Segmented::setPadding(float padding) {
+   m_outerPadding = padding;
+   Flex::setPadding(padding);
+@@ -189,6 +202,8 @@ std::unique_ptr<Separator> Segmented::makeSegmentSeparator() {
+   sep->setThickness(std::max(1.0F, Style::borderWidth * m_scale));
+   sep->setColor(colorSpecFromRole(ColorRole::OutlineVariant));
+   sep->setFlexGrow(0.0F);
++  sep->setVisible(!wrap());
++  sep->setParticipatesInLayout(!wrap());
+   return sep;
+ }
+ 
+@@ -245,7 +260,7 @@ void Segmented::refreshVariants() {
+     }
+     m_buttons[i]->setVariant(i == m_selected ? ButtonVariant::TabActive : ButtonVariant::Tab);
+     Radii radii;
+-    if (n == 1) {
++    if (wrap() || n == 1) {
+       radii = Radii{r, r, r, r};
+     } else if (i == 0) {
+       radii = Radii{r, 0.0F, 0.0F, r};
+@@ -260,6 +275,7 @@ void Segmented::refreshVariants() {
+ 
+ void Segmented::applyOuterStyle() {
+   Flex::setPadding(m_outerPadding);
++  setGap(wrap() ? Style::spaceXs * m_scale : 0.0F);
+   setFill(colorSpecFromRole(m_surfaceRole, m_surfaceOpacity));
+   clearBorder();
+   setRadius(Style::scaledRadiusMd(m_scale));
+diff --git a/lib/ui/controls/segmented.h b/lib/ui/controls/segmented.h
+index 7fd8e7638440916286babb65902bc3ec186efc00..3d5562eb5ec88a438fa98447a568706ef1757e0e 100644
+--- a/lib/ui/controls/segmented.h
++++ b/lib/ui/controls/segmented.h
+@@ -32,6 +32,8 @@ public:
+ 
+   void setOptionTooltip(std::size_t index, std::string_view text);
+   void setCompact(bool compact);
++  // Keep option labels at their natural width and flow onto additional rows.
++  void setWrap(bool wrap);
+   void clearOptions();
+ 
+   void setPadding(float padding);
 diff --git a/meson.build b/meson.build
-index ad6973b..75d3137 100644
+index 3aaa04ee79a8e256bf5b0b93884b8c70d45bda3c..10575a0c7e86ec2317d66c5b3c865f85d836d13a 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -488,6 +488,7 @@ _noctalia_sources = files(
+@@ -484,6 +484,7 @@ _noctalia_sources = files(
+   'src/dbus/network/iwd_secret_agent.cpp',
    'src/dbus/network/iwd_service.cpp',
    'src/dbus/network/network_display.cpp',
-   'src/dbus/network/network_manager_service.cpp',
 +  'src/dbus/network/network_device_details.cpp',
+   'src/dbus/network/network_manager_service.cpp',
    'src/dbus/network/network_secret_agent.cpp',
-   'src/dbus/network/wpa_supplicant_service.cpp',
-   'src/dbus/polkit/polkit_agent.cpp',
+   'src/dbus/network/network_secret_keyring.cpp',
 diff --git a/src/dbus/network/inetwork_service.h b/src/dbus/network/inetwork_service.h
-index 3fe988e..62dcb5b 100644
+index 9682ac185256241886e6f95873c8e9794ce29ddf..7206b505369b14e85ff00c4bb5e28a989e096d27 100644
 --- a/src/dbus/network/inetwork_service.h
 +++ b/src/dbus/network/inetwork_service.h
-@@ -30,6 +30,15 @@ public:
-   [[nodiscard]] virtual const std::vector<AccessPointInfo>& accessPoints() const noexcept = 0;
-   [[nodiscard]] virtual const std::vector<VpnConnectionInfo>& vpnConnections() const noexcept = 0;
+@@ -30,6 +30,16 @@ public:
+   virtual const std::vector<AccessPointInfo>& accessPoints() const noexcept = 0;
+   virtual const std::vector<VpnConnectionInfo>& vpnConnections() const noexcept = 0;
  
 +  [[nodiscard]] virtual const std::vector<WiredDeviceInfo>& wiredDevices() const noexcept {
 +    static const std::vector<WiredDeviceInfo> empty;
@@ -98,12 +162,13 @@ index 3fe988e..62dcb5b 100644
 +  [[nodiscard]] virtual bool wifiAutoconnect(const std::string&) const { return true; }
 +  virtual void setWifiAutoconnect(const std::string&, bool) {}
 +  virtual void preferWiredConnections() {}
++
    virtual void requestScan() = 0;
    virtual bool activateAccessPoint(const AccessPointInfo& ap) = 0;
    virtual bool activateAccessPoint(const AccessPointInfo& ap, const std::string& psk) = 0;
 diff --git a/src/dbus/network/local_network_policy.h b/src/dbus/network/local_network_policy.h
 new file mode 100644
-index 0000000..9a58cdd
+index 0000000000000000000000000000000000000000..9a58cddeda6294e90413e894493cfa2f8e6ce935
 --- /dev/null
 +++ b/src/dbus/network/local_network_policy.h
 @@ -0,0 +1,24 @@
@@ -133,7 +198,7 @@ index 0000000..9a58cdd
 +}
 diff --git a/src/dbus/network/network_device_details.cpp b/src/dbus/network/network_device_details.cpp
 new file mode 100644
-index 0000000..eb40599
+index 0000000000000000000000000000000000000000..eb405991b814376250ea2be668f1279a8803875a
 --- /dev/null
 +++ b/src/dbus/network/network_device_details.cpp
 @@ -0,0 +1,222 @@
@@ -361,7 +426,7 @@ index 0000000..eb40599
 +}
 diff --git a/src/dbus/network/network_device_details.h b/src/dbus/network/network_device_details.h
 new file mode 100644
-index 0000000..775b897
+index 0000000000000000000000000000000000000000..775b8977ee27fd059312c066fd7f2464f57cb171
 --- /dev/null
 +++ b/src/dbus/network/network_device_details.h
 @@ -0,0 +1,42 @@
@@ -408,7 +473,7 @@ index 0000000..775b897
 +  bool m_writePending = false;
 +};
 diff --git a/src/dbus/network/network_manager_service.cpp b/src/dbus/network/network_manager_service.cpp
-index 678a451..8002377 100644
+index a085fdaa98cbe368ad2cb2e7a26ffcf481e1b017..84e376c6368b82b9a38379b3173dfc1a32e56371 100644
 --- a/src/dbus/network/network_manager_service.cpp
 +++ b/src/dbus/network/network_manager_service.cpp
 @@ -1,6 +1,7 @@
@@ -419,7 +484,7 @@ index 678a451..8002377 100644
  #include "dbus/network/network_manager_security.h"
  #include "dbus/system_bus.h"
  #include "i18n/i18n.h"
-@@ -216,6 +217,7 @@ struct NetworkManagerService::PendingAccessPointActivation {
+@@ -221,6 +222,7 @@ struct NetworkManagerService::PendingAccessPointActivation {
  
  NetworkManagerService::NetworkManagerService(SystemBus& bus) : m_bus(bus) {
    m_lifetimeToken = std::make_shared<int>(0);
@@ -427,7 +492,7 @@ index 678a451..8002377 100644
    // NetworkManager can start after the shell or restart mid-session. Follow its bus name instead of
    // fixing availability at construction, or a shell started while it is down never shows a network.
    m_busDaemon = sdbus::createProxy(m_bus.connection(), kDbusBusName, kDbusObjectPath);
-@@ -2826,3 +2828,10 @@ NetworkChangeOrigin NetworkManagerService::consumeWirelessEnabledChangeOrigin(bo
+@@ -2930,3 +2932,10 @@ NetworkChangeOrigin NetworkManagerService::consumeWirelessEnabledChangeOrigin(bo
    m_pendingLocalWirelessEnabled.reset();
    return matchesLocalRequest ? NetworkChangeOrigin::Noctalia : NetworkChangeOrigin::External;
  }
@@ -439,7 +504,7 @@ index 678a451..8002377 100644
 +void NetworkManagerService::setWifiAutoconnect(const std::string& ssid, bool enabled) { if (available()) m_deviceDetails->setWifiAutoconnect(ssid, enabled); }
 +void NetworkManagerService::preferWiredConnections() { if (available()) m_deviceDetails->preferWired(); }
 diff --git a/src/dbus/network/network_manager_service.h b/src/dbus/network/network_manager_service.h
-index bcf335e..beb7961 100644
+index b850975a567a34ab50c4006083e17875366077f6..abd95d32ff95dfadef455c073a46057c131c149e 100644
 --- a/src/dbus/network/network_manager_service.h
 +++ b/src/dbus/network/network_manager_service.h
 @@ -15,6 +15,7 @@
@@ -450,7 +515,7 @@ index bcf335e..beb7961 100644
  
  namespace sdbus {
    class IProxy;
-@@ -45,6 +46,12 @@ public:
+@@ -43,6 +44,12 @@ public:
  
    // Trigger a Wi-Fi scan on every wifi device. Results arrive via PropertiesChanged.
    void requestScan() override;
@@ -463,7 +528,7 @@ index bcf335e..beb7961 100644
  
    // Activate a saved connection for the given access point, or create an
    // in-memory profile for a new network and persist it after activation succeeds.
-@@ -138,6 +145,7 @@ private:
+@@ -137,6 +144,7 @@ private:
    struct PendingAccessPointActivation;
  
    SystemBus& m_bus;
@@ -472,7 +537,7 @@ index bcf335e..beb7961 100644
    std::unique_ptr<sdbus::IProxy> m_nm;
    std::unique_ptr<sdbus::IProxy> m_activeConnection;
 diff --git a/src/dbus/network/network_types.h b/src/dbus/network/network_types.h
-index 1acea88..bc02739 100644
+index 77bf9ff8c4f685263c4c78209b6d8e8b19d0fee8..f64275966b80f3e2e75c9c1503b496aee37c856e 100644
 --- a/src/dbus/network/network_types.h
 +++ b/src/dbus/network/network_types.h
 @@ -5,6 +5,19 @@
@@ -496,61 +561,61 @@ index 1acea88..bc02739 100644
    std::string path;       // Backend access point object path.
    std::string devicePath; // Backend device object path this AP belongs to.
 diff --git a/src/shell/bar/widgets/tray_widget.cpp b/src/shell/bar/widgets/tray_widget.cpp
-index 1490bf0..eac7bbd 100644
+index c06910c1466d2bbe5bf75eb49d8255be6f08ab20..a90eccb200c389b29c380261b4cfcd6e75d91bad 100644
 --- a/src/shell/bar/widgets/tray_widget.cpp
 +++ b/src/shell/bar/widgets/tray_widget.cpp
-@@ -169,6 +169,7 @@ TrayWidget::TrayWidget(ConfigService& config, TrayService* tray, Options options
-       m_pinnedItems(std::move(options.pinnedItems)), m_hidePassive(options.hidePassive),
-       m_drawerMode(options.drawerMode), m_itemActivated(std::move(options.itemActivated)),
+@@ -170,6 +170,7 @@ TrayWidget::TrayWidget(ConfigService& config, TrayService* tray, Options options
+       m_colorizeIcons(options.colorizeIcons), m_drawerMode(options.drawerMode), m_glyph(std::move(options.glyph)),
+       m_glyphPosition(options.glyphPosition), m_itemActivated(std::move(options.itemActivated)),
        m_barPosition(std::move(options.barPosition)), m_panelGridMode(options.panelGridMode),
 +      m_panelItemMargin(static_cast<float>(std::clamp(options.drawerItemMargin, 0.0, 8.0))),
        m_panelGridColumns(std::clamp<std::size_t>(options.panelGridColumns, 1U, 5U)),
        m_inlineEntryGap(std::max(0.0F, options.inlineEntryGap)), m_matchAdjacentSpacing(options.matchAdjacentSpacing),
-       m_customItemSize(options.customItemSize) {
-@@ -467,7 +468,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
+       m_customItemSize(options.customItemSize), m_iconOverrideBlacklist(std::move(options.iconOverrideBlacklist)),
+@@ -502,7 +503,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
      Box* hoverBoxPtr = nullptr;
      ColorSpec hoverFill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-     hoverFill.alpha = 0.0F;
+     hoverFill.alpha = area.hovered() ? 0.1F : 0.0F;
 -    const float padding = barCapsuleSpec().padding * m_contentScale;
 +    const float padding = m_panelGridMode ? 0.0F : barCapsuleSpec().padding * m_contentScale;
      const float boxSize = size + padding * 2.0F;
  
      auto hoverBox = ui::box({
-@@ -771,8 +772,10 @@ void TrayWidget::rebuild(Renderer& renderer) {
- 
-     // Wrap icon in InputArea for click handling
-     auto area = ui::inputArea({});
--    area->setSize(itemSize, itemSize);
+@@ -833,8 +834,10 @@ void TrayWidget::rebuild(Renderer& renderer) {
+       areaNode = std::move(fresh);
+     }
+     m_itemAreas[item.id] = areaPtr;
+-    areaPtr->setSize(itemSize, itemSize);
 -    iconNode->setPosition(std::round((itemSize - iconW) * 0.5F), std::round((itemSize - iconH) * 0.5F));
 +    const float itemMargin = m_panelGridMode ? m_panelItemMargin * m_contentScale : 0.0F;
 +    const float cellSize = itemSize + 2.0F * itemMargin;
-+    area->setSize(cellSize, cellSize);
++    areaPtr->setSize(cellSize, cellSize);
 +    iconNode->setPosition(std::round((cellSize - iconW) * 0.5F), std::round((cellSize - iconH) * 0.5F));
      auto itemId = item.id;
-     area->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT}));
-     InputArea* areaPtr = area.get();
-@@ -800,7 +803,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
-       area->setTooltip(tooltipText);
-     }
+     areaPtr->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT}));
+     areaPtr->setOnClick([this, itemId, areaPtr](const InputArea::PointerData& data) {
+@@ -857,7 +860,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
+     });
+     areaPtr->addChild(std::move(iconNode));
  
--    attachHover(*area, itemSize);
-+    attachHover(*area, cellSize);
+-    attachHover(*areaPtr, itemSize);
++    attachHover(*areaPtr, cellSize);
  
      if (m_panelGridMode) {
        if (gridRow == nullptr || gridCol >= m_panelGridColumns) {
 diff --git a/src/shell/bar/widgets/tray_widget.h b/src/shell/bar/widgets/tray_widget.h
-index 20fd7be..3c291c4 100644
+index bb5361c614fd1dcd6fd34821fce302b223537f16..ab58ba772ceeb38caf0c820239201035d5b257f2 100644
 --- a/src/shell/bar/widgets/tray_widget.h
 +++ b/src/shell/bar/widgets/tray_widget.h
-@@ -37,6 +37,7 @@ public:
+@@ -45,6 +45,7 @@ public:
      std::optional<float> customItemSize;
      // Read by TrayDrawerPanel, not by TrayWidget: they live here so the tray widget definition owns their defaults.
      double drawerItemSize = Style::baseGlyphSize;
 +    double drawerItemMargin = 1.0;
      bool detachedPanel = false;
-   };
- 
-@@ -97,6 +98,7 @@ private:
+     std::vector<std::string> iconOverrideBlacklist;
+     TrayIconType iconType = TrayIconType::Default;
+@@ -117,6 +118,7 @@ private:
    std::function<void()> m_itemActivated;
    std::string m_barPosition;
    bool m_panelGridMode = false;
@@ -559,10 +624,10 @@ index 20fd7be..3c291c4 100644
    float m_inlineEntryGap = Style::spaceXs;
    bool m_matchAdjacentSpacing = false;
 diff --git a/src/shell/bar/widgets/tray_widget_definition.cpp b/src/shell/bar/widgets/tray_widget_definition.cpp
-index 9f64c1f..4b910f0 100644
+index 910a8a29d70de7e192fef3d854435ef56b66fe8b..369b6801196c69a9049d177d1a4a08abec28c71a 100644
 --- a/src/shell/bar/widgets/tray_widget_definition.cpp
 +++ b/src/shell/bar/widgets/tray_widget_definition.cpp
-@@ -45,6 +45,10 @@ const noctalia::bar::WidgetDefinition<TrayWidget::Options, TrayWidgetDefinitionC
+@@ -80,6 +80,10 @@ const noctalia::bar::WidgetDefinition<TrayWidget::Options, TrayWidgetDefinitionC
                            .visibleWhen = drawerOn,
                        },
                }),
@@ -574,32 +639,38 @@ index 9f64c1f..4b910f0 100644
                    .key = "detached_panel",
                    .presentation =
 diff --git a/src/shell/control_center/control_center_panel.cpp b/src/shell/control_center/control_center_panel.cpp
-index b5634ee..144045c 100644
+index e209a2b1729c0c7d8b24f62bc9c0aedad514cc65..9d33a6dde305375075a53445533d263c70969aad 100644
 --- a/src/shell/control_center/control_center_panel.cpp
 +++ b/src/shell/control_center/control_center_panel.cpp
-@@ -65,7 +65,7 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
+@@ -66,8 +66,9 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
+       std::make_unique<CalendarTab>(services.config, services.calendar, services.platform);
    m_tabs[tabIndex(TabId::Notifications)] =
-       std::make_unique<NotificationsTab>(services.notifications, services.platform);
-   m_tabs[tabIndex(TabId::Network)] =
+       std::make_unique<NotificationsTab>(services.notifications, services.platform, services.config);
+-  m_tabs[tabIndex(TabId::Network)] =
 -      std::make_unique<NetworkTab>(services.network, services.networkSecrets, services.externalIp, services.modem);
-+      std::make_unique<NetworkTab>(services.network, services.networkSecrets, services.externalIp, services.modem, services.clipboard);
++  m_tabs[tabIndex(TabId::Network)] = std::make_unique<NetworkTab>(
++      services.network, services.networkSecrets, services.externalIp, services.modem, services.clipboard
++  );
    m_tabs[tabIndex(TabId::Bluetooth)] = std::make_unique<BluetoothTab>(services.bluetooth, services.bluetoothAgent);
    m_tabs[tabIndex(TabId::Monitor)] = std::make_unique<MonitorTab>(services.brightness, services.config);
    m_tabs[tabIndex(TabId::System)] = std::make_unique<SystemTab>(services.sysmon);
 diff --git a/src/shell/control_center/tabs/network_tab.cpp b/src/shell/control_center/tabs/network_tab.cpp
-index d3c2096..cf2761c 100644
+index 6f582030e770a8296c1ec0ef69ab3f326ff84f49..8315da91b7c4e7244898119126d6ab81a01e8c3b 100644
 --- a/src/shell/control_center/tabs/network_tab.cpp
 +++ b/src/shell/control_center/tabs/network_tab.cpp
-@@ -1,6 +1,8 @@
- #include "shell/control_center/tabs/network_tab.h"
- 
- #include "core/ui_phase.h"
-+#include "notification/notifications.h"
-+#include "wayland/clipboard_service.h"
- #include "dbus/modem/modem_manager_service.h"
- #include "dbus/network/external_ip_service.h"
+@@ -6,9 +6,11 @@
  #include "dbus/network/inetwork_service.h"
-@@ -134,9 +136,6 @@ namespace {
+ #include "dbus/network/network_display.h"
+ #include "i18n/i18n.h"
++#include "notification/notifications.h"
+ #include "render/core/renderer.h"
+ #include "render/scene/input_area.h"
+ #include "shell/panel/panel_manager.h"
++#include "shell/wayland/clipboard_service.h"
+ #include "ui/builders.h"
+ #include "ui/palette.h"
+ #include "ui/style.h"
+@@ -135,9 +137,6 @@ namespace {
        }
        out += part;
      };
@@ -609,19 +680,20 @@ index d3c2096..cf2761c 100644
      if (s.kind == NetworkConnectivity::Wireless) {
        if (s.signalStrength > 0) {
          append(std::to_string(static_cast<int>(s.signalStrength)) + "%");
-@@ -600,9 +599,9 @@ private:
+@@ -601,9 +600,10 @@ private:
  };
  
  NetworkTab::NetworkTab(
 -    INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem
-+    INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem, ClipboardService* clipboard
++    INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp,
++    ModemManagerService* modem, ClipboardService* clipboard
  )
 -    : m_network(network), m_secrets(secrets), m_externalIpService(externalIp), m_modem(modem) {
 +    : m_clipboard(clipboard), m_network(network), m_secrets(secrets), m_externalIpService(externalIp), m_modem(modem) {
    if (m_secrets != nullptr) {
      m_secrets->setRequestCallback([this](const NetworkSecretAgent::SecretRequest& request) {
        showPasswordPrompt(request);
-@@ -641,6 +640,16 @@ std::unique_ptr<Flex> NetworkTab::create() {
+@@ -647,6 +647,16 @@ std::unique_ptr<Flex> NetworkTab::create() {
            .fontWeight = FontWeight::Bold,
            .color = colorSpecFromRole(ColorRole::OnSurface),
        }),
@@ -638,15 +710,15 @@ index d3c2096..cf2761c 100644
        ui::label({
            .out = &m_currentDetail,
            .fontSize = Style::fontSizeCaption * scale,
-@@ -881,6 +890,7 @@ void NetworkTab::setActive(bool active) {
+@@ -908,6 +918,7 @@ void NetworkTab::setActive(bool active) {
    }
    m_active = active;
    if (m_active && m_network != nullptr) {
 +    m_network->refreshDeviceDetails();
      m_network->requestScan();
    }
- }
-@@ -900,6 +910,10 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
+   // A prompt that arrived while the tab was hidden gets focus once it is shown.
+@@ -931,6 +942,10 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
  }
  
  void NetworkTab::doUpdate(Renderer& renderer) {
@@ -657,7 +729,7 @@ index d3c2096..cf2761c 100644
    syncPasswordCard();
    focusPendingPasswordPrompt();
    rebuildApList(renderer);
-@@ -913,6 +927,7 @@ void NetworkTab::doUpdate(Renderer& renderer) {
+@@ -944,6 +959,7 @@ void NetworkTab::doUpdate(Renderer& renderer) {
  }
  
  void NetworkTab::onClose() {
@@ -665,7 +737,7 @@ index d3c2096..cf2761c 100644
    m_rootLayout = nullptr;
    m_currentCard = nullptr;
    m_currentTitle = nullptr;
-@@ -1140,7 +1155,19 @@ void NetworkTab::clearPasswordPrompt() {
+@@ -1240,7 +1256,19 @@ void NetworkTab::clearPasswordPrompt() {
  
  bool NetworkTab::networkAvailable() const noexcept { return m_network != nullptr && m_network->available(); }
  
@@ -685,10 +757,10 @@ index d3c2096..cf2761c 100644
    if (m_currentTitle == nullptr || m_currentDetail == nullptr) {
      return;
    }
-@@ -1284,6 +1311,13 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
+@@ -1384,6 +1412,13 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
    key += scanning ? '1' : '0';
-   // Cellular rows live-sync their state/signal, so only the structural
-   // identity (which modems exist) belongs to the key.
+   key += "\nhotspot:";
+   key += (m_network != nullptr && m_network->state().hotspotActive) ? '1' : '0';
 +  if (m_network != nullptr) {
 +    for (const auto& device : m_network->wiredDevices()) {
 +      key += "\nwired:" + device.path + ":" + device.interfaceName + ":" + device.ipv4 + ":" + device.macAddress;
@@ -696,10 +768,10 @@ index d3c2096..cf2761c 100644
 +    }
 +    key += m_network->wifiAutoconnect({}) ? "\nautowifi:1" : "\nautowifi:0";
 +  }
+   // Cellular rows live-sync their state/signal, so only the structural
+   // identity (which modems exist) belongs to the key.
    key += "\ncellular:\n";
-   if (m_modem != nullptr) {
-     for (const auto& modem : m_modem->modems()) {
-@@ -1502,6 +1536,63 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
+@@ -1614,6 +1649,63 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
        m_list->addChild(std::move(cellularCard));
      }
  
@@ -763,7 +835,7 @@ index d3c2096..cf2761c 100644
      {
        auto wifiCard = ui::column({
            .configure = [scale, opacity](Flex& card) { applySectionCardStyle(card, scale, opacity); },
-@@ -1544,6 +1635,18 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
+@@ -1656,6 +1748,18 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
        );
        wifiCard->addChild(std::move(wifiHeader));
  
@@ -783,10 +855,10 @@ index d3c2096..cf2761c 100644
  
        m_list->addChild(std::move(wifiCard));
 diff --git a/src/shell/control_center/tabs/network_tab.h b/src/shell/control_center/tabs/network_tab.h
-index e22625b..a8e5480 100644
+index 0ddf4eae2c8adb14d4bba6209afe92d23e85e11b..50397c22c58685e71553ac76e23167da14afcf9a 100644
 --- a/src/shell/control_center/tabs/network_tab.h
 +++ b/src/shell/control_center/tabs/network_tab.h
-@@ -25,13 +25,14 @@ class ModemManagerService;
+@@ -25,13 +25,15 @@ class ModemManagerService;
  class ScrollView;
  class Select;
  class Spinner;
@@ -798,21 +870,22 @@ index e22625b..a8e5480 100644
  public:
    NetworkTab(
 -      INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem
-+      INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem, ClipboardService* clipboard = nullptr
++      INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp,
++      ModemManagerService* modem, ClipboardService* clipboard = nullptr
    );
    ~NetworkTab() override;
  
-@@ -48,6 +49,7 @@ private:
+@@ -48,6 +50,7 @@ private:
    // A backend exists and its daemon is on the bus.
-   [[nodiscard]] bool networkAvailable() const noexcept;
+   bool networkAvailable() const noexcept;
    void syncCurrentCard();
 +  void copyIp(const std::string& address);
    void beginPendingAction(bool wasConnected);
    void requestWirelessEnabled(bool enabled);
    void handleWirelessEnabledCompletion(std::uint64_t generation, bool success);
-@@ -80,6 +82,9 @@ private:
-   [[nodiscard]] std::string
-   structureKey(const std::vector<AccessPointInfo>& aps, const std::vector<VpnConnectionInfo>& vpns) const;
+@@ -80,6 +83,9 @@ private:
+   std::string enterpriseBlockReason(const AccessPointInfo& ap) const;
+   std::string structureKey(const std::vector<AccessPointInfo>& aps, const std::vector<VpnConnectionInfo>& vpns) const;
  
 +  ClipboardService* m_clipboard = nullptr;
 +  Button* m_copyIpButton = nullptr;
@@ -820,11 +893,18 @@ index e22625b..a8e5480 100644
    INetworkService* m_network = nullptr;
    NetworkSecretAgent* m_secrets = nullptr;
    ExternalIpService* m_externalIpService = nullptr;
+@@ -161,4 +167,4 @@ private:
+ 
+   static constexpr std::chrono::seconds kActionPendingTimeout = std::chrono::seconds(6);
+   static constexpr std::chrono::seconds kCellularPendingTimeout = std::chrono::seconds(25);
+-};
+\ No newline at end of file
++};
 diff --git a/src/shell/launcher/launcher_panel.cpp b/src/shell/launcher/launcher_panel.cpp
-index 555537c..98e763c 100644
+index c8c21ecf310ab3cdd95490ae4adb5aa7628f7c5d..caa70a7c857542da03a797e0c033b6a632a6abe0 100644
 --- a/src/shell/launcher/launcher_panel.cpp
 +++ b/src/shell/launcher/launcher_panel.cpp
-@@ -1529,10 +1529,13 @@ void LauncherPanel::create() {
+@@ -1600,10 +1600,13 @@ void LauncherPanel::create() {
        .scale = scale,
        .compact = true,
        .surfaceOpacity = panelCardOpacity(),
@@ -841,7 +921,7 @@ index 555537c..98e763c 100644
  
    auto body = ui::column({
 diff --git a/src/shell/tray/tray_drawer_panel.cpp b/src/shell/tray/tray_drawer_panel.cpp
-index b41c8a4..3011c89 100644
+index c8f0ba704f765efd38d604bc27e0093e05dc5600..82f99e863a38be213d46b53c60217a7f2fde8295 100644
 --- a/src/shell/tray/tray_drawer_panel.cpp
 +++ b/src/shell/tray/tray_drawer_panel.cpp
 @@ -7,6 +7,7 @@
@@ -852,66 +932,116 @@ index b41c8a4..3011c89 100644
  
  #include <algorithm>
  #include <vector>
-@@ -27,26 +28,11 @@ std::optional<float> TrayDrawerPanel::currentDrawerItemSize() const {
-   return m_config != nullptr ? tray::resolvedTrayOptions(*m_config).drawerItemSize : std::nullopt;
+@@ -40,45 +41,29 @@ std::optional<float> TrayDrawerPanel::detachedBackgroundOpacityOverride() const
+   return resolved.drawerBackgroundOpacity;
  }
  
+-std::optional<float> TrayDrawerPanel::currentDrawerItemSize() const {
+-  return m_config != nullptr ? tray::resolvedTrayOptions(*m_config, {}, widgetName()).drawerItemSize : std::nullopt;
+-}
+-
 -float TrayDrawerPanel::resolvedItemGap() const {
 -  float gap = Style::spaceXs;
--  if (m_config == nullptr) {
++float TrayDrawerPanel::currentDrawerCellSize() const {
+   if (m_config == nullptr) {
 -    return gap;
--  }
++    return scaled(local_desktop_presentation::trayCellExtent(Style::baseGlyphSize, 1.0F));
+   }
 -
--  const auto resolved = tray::resolvedTrayOptions(*m_config);
+   const auto resolved = tray::resolvedTrayOptions(*m_config, {}, widgetName());
 -  if (!m_config->config().bars.empty()) {
 -    gap = static_cast<float>(m_config->config().bars.front().widgetSpacing);
 -  }
 -  if (!resolved.options.matchAdjacentSpacing || m_config->config().bars.empty()) {
 -    return gap;
 -  }
--  const auto capsule = tray::resolvedTrayCapsuleSpec(*m_config, m_config->config().bars.front());
+-  const auto capsule = tray::resolvedTrayCapsuleSpec(*m_config, m_config->config().bars.front(), widgetName());
 -  const float padding = capsule.enabled ? capsule.padding * contentScale() : 0.0F;
 -  return gap + 2.0F * padding;
--}
-+float TrayDrawerPanel::resolvedItemGap() const { return 0.0F; }
++  return scaled(local_desktop_presentation::trayCellExtent(
++      resolved.drawerItemSize.value_or(Style::baseGlyphSize), static_cast<float>(resolved.options.drawerItemMargin)
++  ));
+ }
  
  float TrayDrawerPanel::preferredWidth() const {
 -  const float itemSize = scaled(currentDrawerItemSize().value_or(Style::baseGlyphSize));
-+  const float margin = m_config != nullptr ? static_cast<float>(tray::resolvedTrayOptions(*m_config).options.drawerItemMargin) : 1.0F;
-+  const float itemSize = scaled(local_desktop_presentation::trayCellExtent(currentDrawerItemSize().value_or(Style::baseGlyphSize), margin));
-   const float gap = resolvedItemGap();
+-  const float gap = resolvedItemGap();
    const std::size_t drawerColumns = currentDrawerColumns();
    const std::size_t cols = std::min<std::size_t>(drawerColumns, std::max<std::size_t>(1, visibleItemCount()));
-@@ -56,7 +42,8 @@ float TrayDrawerPanel::preferredWidth() const {
+-  const float contentWidth = static_cast<float>(cols) * itemSize + static_cast<float>(cols > 1 ? cols - 1 : 0) * gap;
++  const float contentWidth = static_cast<float>(cols) * currentDrawerCellSize();
+   const float panelPadding = scaled(Style::panelPadding) * 2.0F;
+   return contentWidth + panelPadding;
  }
  
  float TrayDrawerPanel::preferredHeight() const {
 -  const float itemSize = scaled(currentDrawerItemSize().value_or(Style::baseGlyphSize));
-+  const float margin = m_config != nullptr ? static_cast<float>(tray::resolvedTrayOptions(*m_config).options.drawerItemMargin) : 1.0F;
-+  const float itemSize = scaled(local_desktop_presentation::trayCellExtent(currentDrawerItemSize().value_or(Style::baseGlyphSize), margin));
-   const float gap = resolvedItemGap();
+-  const float gap = resolvedItemGap();
    const std::size_t count = std::max<std::size_t>(1, visibleItemCount());
    const std::size_t drawerColumns = currentDrawerColumns();
-@@ -90,6 +77,8 @@ void TrayDrawerPanel::create() {
+   const std::size_t rows = (count + drawerColumns - 1U) / drawerColumns;
+-  const float contentHeight = static_cast<float>(rows) * itemSize + static_cast<float>(rows > 1 ? rows - 1 : 0) * gap;
++  const float contentHeight = static_cast<float>(rows) * currentDrawerCellSize();
+   const float panelPadding = scaled(Style::panelPadding) * 2.0F;
+   return contentHeight + panelPadding;
+ }
+@@ -88,19 +73,16 @@ void TrayDrawerPanel::create() {
+     return;
+   }
+ 
+-  float widgetSpacing = Style::spaceXs;
+   std::string barPosition = "top";
+   if (!m_config->config().bars.empty()) {
+-    const auto& barConfig = m_config->config().bars.front();
+-    widgetSpacing = static_cast<float>(barConfig.widgetSpacing);
+-    barPosition = barConfig.position;
++    barPosition = m_config->config().bars.front().position;
+   }
+ 
+   auto resolved = tray::resolvedTrayOptions(
+       *m_config,
+       TrayWidgetDefinitionContext{
+           .barPosition = barPosition,
+-          .inlineEntryGap = widgetSpacing,
++          .inlineEntryGap = 0.0F,
+       },
+       widgetName()
+   );
+@@ -108,6 +90,7 @@ void TrayDrawerPanel::create() {
    options.drawerMode = false;
-   options.itemActivated = []() { PanelManager::instance().close(); };
+   options.itemActivated = [] { PanelManager::instance().close(); };
    options.panelGridMode = true;
-+  options.inlineEntryGap = 0.0F;
 +  options.matchAdjacentSpacing = false;
    options.customItemSize = resolved.drawerItemSize;
    m_drawerWidget = std::make_unique<TrayWidget>(*m_config, m_tray, std::move(options));
    m_drawerWidget->setContentScale(contentScale());
+diff --git a/src/shell/tray/tray_drawer_panel.h b/src/shell/tray/tray_drawer_panel.h
+index 47d905ad141d12b4c0ddd2a0ad7649c8004b0b18..81f22ee2b356936cdbb5eabb654ceb6350f2e946 100644
+--- a/src/shell/tray/tray_drawer_panel.h
++++ b/src/shell/tray/tray_drawer_panel.h
+@@ -30,8 +30,7 @@ private:
+   void doLayout(Renderer& renderer, float width, float height) override;
+   void doUpdate(Renderer& renderer) override;
+   std::size_t currentDrawerColumns() const;
+-  std::optional<float> currentDrawerItemSize() const;
+-  float resolvedItemGap() const;
++  float currentDrawerCellSize() const;
+   std::size_t visibleItemCount() const;
+   std::string_view widgetName() const noexcept;
+ 
 diff --git a/src/system/hardware_info.cpp b/src/system/hardware_info.cpp
-index 61c0d22..a740279 100644
+index 847bbbb29f21552ef79e9cd6f434e67a8fe9a834..5808fc6ef321f4638aee53002cbbab0c2cf56534 100644
 --- a/src/system/hardware_info.cpp
 +++ b/src/system/hardware_info.cpp
-@@ -1,4 +1,5 @@
- #include "system/hardware_info.h"
-+#include "system/local_desktop_presentation.h"
- 
- #include "compositors/compositor_detect.h"
+@@ -5,6 +5,7 @@
  #include "i18n/i18n.h"
-@@ -419,8 +420,7 @@ std::string diskUsageLabel(const std::string& mountPoint) {
+ #include "system/disk_mounts.h"
+ #include "system/format_units.h"
++#include "system/local_desktop_presentation.h"
+ #include "system/process.h"
+ #include "util/string_utils.h"
+ 
+@@ -473,8 +474,7 @@ std::string diskUsageLabel(const std::string& mountPoint) {
    const double total = static_cast<double>(sv.f_blocks) * static_cast<double>(sv.f_frsize);
    const double avail = static_cast<double>(sv.f_bavail) * static_cast<double>(sv.f_frsize);
    const double used = std::max(0.0, total - avail);
@@ -923,7 +1053,7 @@ index 61c0d22..a740279 100644
  std::string compositorLabel() { return detectCompositor(); }
 diff --git a/src/system/local_desktop_presentation.h b/src/system/local_desktop_presentation.h
 new file mode 100644
-index 0000000..a1ab5ea
+index 0000000000000000000000000000000000000000..a1ab5ea034953c0c6454518ca7c1ea9fae734d4e
 --- /dev/null
 +++ b/src/system/local_desktop_presentation.h
 @@ -0,0 +1,18 @@
@@ -945,74 +1075,11 @@ index 0000000..a1ab5ea
 +    return iconSize + 2.0F * std::clamp(margin, 0.0F, 8.0F);
 +  }
 +}
-diff --git a/src/ui/controls/segmented.cpp b/src/ui/controls/segmented.cpp
-index e4d082e..98f53fc 100644
---- a/src/ui/controls/segmented.cpp
-+++ b/src/ui/controls/segmented.cpp
-@@ -112,6 +112,19 @@ void Segmented::setCompact(bool compact) {
-   markLayoutDirty();
- }
- 
-+void Segmented::setWrap(bool wrapOptions) {
-+  if (wrap() == wrapOptions) {
-+    return;
-+  }
-+  Flex::setWrap(wrapOptions);
-+  for (Separator* separator : m_separators) {
-+    separator->setVisible(!wrapOptions);
-+    separator->setParticipatesInLayout(!wrapOptions);
-+  }
-+  applyOuterStyle();
-+  refreshVariants();
-+}
-+
- void Segmented::setPadding(float padding) {
-   m_outerPadding = padding;
-   Flex::setPadding(padding);
-@@ -189,6 +202,8 @@ std::unique_ptr<Separator> Segmented::makeSegmentSeparator() {
-   sep->setThickness(std::max(1.0F, Style::borderWidth * m_scale));
-   sep->setColor(colorSpecFromRole(ColorRole::Outline));
-   sep->setFlexGrow(0.0F);
-+  sep->setVisible(!wrap());
-+  sep->setParticipatesInLayout(!wrap());
-   return sep;
- }
- 
-@@ -245,7 +260,7 @@ void Segmented::refreshVariants() {
-     }
-     m_buttons[i]->setVariant(i == m_selected ? ButtonVariant::TabActive : ButtonVariant::Tab);
-     Radii radii;
--    if (n == 1) {
-+    if (wrap() || n == 1) {
-       radii = Radii{r, r, r, r};
-     } else if (i == 0) {
-       radii = Radii{r, 0.0F, 0.0F, r};
-@@ -260,6 +275,7 @@ void Segmented::refreshVariants() {
- 
- void Segmented::applyOuterStyle() {
-   Flex::setPadding(m_outerPadding);
-+  setGap(wrap() ? Style::spaceXs * m_scale : 0.0F);
-   setFill(colorSpecFromRole(m_surfaceRole, m_surfaceOpacity));
-   clearBorder();
-   setRadius(Style::scaledRadiusMd(m_scale));
-diff --git a/src/ui/controls/segmented.h b/src/ui/controls/segmented.h
-index 0e5d125..6d4310b 100644
---- a/src/ui/controls/segmented.h
-+++ b/src/ui/controls/segmented.h
-@@ -32,6 +32,8 @@ public:
- 
-   void setOptionTooltip(std::size_t index, std::string_view text);
-   void setCompact(bool compact);
-+  // Keep option labels at their natural width and flow onto additional rows.
-+  void setWrap(bool wrap);
-   void clearOptions();
- 
-   void setPadding(float padding);
 diff --git a/tests/button_layout_test.cpp b/tests/button_layout_test.cpp
-index c303abb..fde87b9 100644
+index ddba7af579bd470014358bb0cc79f6d4cef2fe10..0efcf54ec8b7e1dba5feddf7a9f4a31e69c72cf4 100644
 --- a/tests/button_layout_test.cpp
 +++ b/tests/button_layout_test.cpp
-@@ -3,6 +3,8 @@
+@@ -4,6 +4,8 @@
  #include "ui/controls/button.h"
  #include "ui/controls/glyph.h"
  #include "ui/controls/label.h"
@@ -1021,9 +1088,9 @@ index c303abb..fde87b9 100644
  #include "ui/style.h"
  
  #include <algorithm>
-@@ -190,5 +192,65 @@ int main() {
-     return 1;
-   }
+@@ -159,5 +161,66 @@ int main() {
+   const float besideExpected = std::ceil(78.0F - (beside.glyph()->width() + beside.gap()));
+   TEST_NEAR(beside.label()->maxWidth(), besideExpected, 0.001F);
  
 +  // Launcher category names must retain their full text budget at narrow panel
 +  // widths and larger UI scales, flowing onto additional rows instead of eliding.
@@ -1085,11 +1152,12 @@ index c303abb..fde87b9 100644
 +    }
 +  }
 +
++
    return 0;
  }
 diff --git a/tests/local_desktop_patches_test.cpp b/tests/local_desktop_patches_test.cpp
 new file mode 100644
-index 0000000..73cb2b9
+index 0000000000000000000000000000000000000000..73cb2b9a06bac323287ff7a866f0de0d57aa3899
 --- /dev/null
 +++ b/tests/local_desktop_patches_test.cpp
 @@ -0,0 +1,37 @@
@@ -1132,7 +1200,7 @@ index 0000000..73cb2b9
 +}
 diff --git a/tests/local_network_probe.cpp b/tests/local_network_probe.cpp
 new file mode 100644
-index 0000000..55d9ee0
+index 0000000000000000000000000000000000000000..55d9ee0d6cfe69b771cf890bbaa303ae0ecae6e6
 --- /dev/null
 +++ b/tests/local_network_probe.cpp
 @@ -0,0 +1,26 @@

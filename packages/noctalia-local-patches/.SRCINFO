@@ -1,7 +1,7 @@
 pkgbase = noctalia-local-patches
-	pkgdesc = Independent Noctalia 5.3.0 desktop usability patches
-	pkgver = 5.3.0.p2
-	pkgrel = 1
+	pkgdesc = Independent Noctalia 5.5.0 desktop usability patches
+	pkgver = 5.5.0.p1
+	pkgrel = 2
 	url = https://github.com/noctalia-dev/noctalia
 	arch = x86_64
 	license = MIT
@@ -12,22 +12,23 @@ pkgbase = noctalia-local-patches
 	makedepends = wayland-protocols
 	makedepends = nlohmann-json
 	makedepends = stb
-	depends = noctalia>=5.3.0
+	depends = noctalia>=5.5.0
 	depends = python
 	depends = systemd
 	optdepends = niri: autostart switching with noctalia-patches
 	options = !debug
-	source = noctalia-a33122c.tar.gz::https://codeload.github.com/noctalia-dev/noctalia/tar.gz/a33122c4208a385e19c9a252e65e2751b2c44fbb
+	options = !lto
+	source = noctalia-c257324.tar.gz::https://codeload.github.com/noctalia-dev/noctalia/tar.gz/c2573248a89470383e41b8e1ac432424691cbc1f
 	source = 0001-local-desktop-patches.patch
 	source = noctalia-patched
 	source = noctalia-patches
 	source = control.py
 	source = README.txt
-	sha256sums = 33c7ae74d160665fe0363d4dcdfee03808e792da6eb067832efb2a4c3b32e073
-	sha256sums = caaf28ca1a5bd129cd993fedeb0b47238956329cd77f4e535d93348913aa066d
+	sha256sums = 41a1ec7337195e2a9bfca5fe93358fa46235b10187cbd5ae9dbe2e7710428afe
+	sha256sums = 1084e675d61feff24d12a700c4d6ba8c76c13d897d4a3a3673cb31533089b4ef
 	sha256sums = 42ed1cf114a10c4af4aba98a49911367bd4a8a3c9cbd4a01c1b965b776225780
 	sha256sums = 8fac7c14ce0a54922bd476290c392c150295c1f507b034c296fdafb8a417f38c
 	sha256sums = 4d61e0f74c2234e79dd8282c79804e125ad046f93383c2cac4d90713f0204433
-	sha256sums = 8f233395e6c82b493d1f6e92fc21592fbf2ed54824dc2e62807111f2c76c1359
+	sha256sums = 1fed5519fbaf84fe094126a7d160f42cbb3bcf5f839d3ea2852f3e5c629f39d9
 
 pkgname = noctalia-local-patches
