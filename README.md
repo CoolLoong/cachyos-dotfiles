@@ -18,7 +18,7 @@
 | 窗口管理器 | Niri (Wayland) |
 | 桌面 Shell | Noctalia 独立补丁版 |
 | 终端 | Alacritty |
-| 输入法 | Fcitx5 + Rime (雾凇拼音) |
+| 输入法 | Fcitx5 + WeTypeX |
 | 编辑器 | VS Code, Zed |
 | 浏览器 | Google Chrome |
 | 文件管理器 | Tern |
@@ -39,6 +39,20 @@ chmod +x init.sh
 2. 安装所有软件包
 3. 恢复配置文件
 4. 配置系统设置
+
+### 首次使用 WeTypeX
+
+`init.sh` 和 `./update.sh aur` 会从 `aurlist.txt` 读取 `fcitx5-wetypex`，通过 `paru` 安装。
+
+阅读并同意微信输入法的上游许可后，以当前用户身份下载输入核心并重启 Fcitx5。
+
+```bash
+fcitx5-wetypex-setup --download --accept-upstream-license
+fcitx5-wetypex-setup --check --transport
+fcitx5 -r -d
+```
+
+[WeTypeX 安装说明](https://github.com/panxuc/fcitx5-wetypex/blob/main/docs/installation.md)
 
 ## 同步配置
 
