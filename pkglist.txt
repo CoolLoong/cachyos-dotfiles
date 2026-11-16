@@ -50,6 +50,7 @@ cpio
 cpupower
 cryptsetup
 cuda
+cups
 dbeaver
 device-mapper
 dhclient
@@ -79,7 +80,6 @@ fcitx5-configtool
 fcitx5-gtk
 fcitx5-material-color
 fcitx5-qt
-fcitx5-rime
 ffmpegthumbnailer
 flatpak
 freecad
@@ -130,7 +130,6 @@ libdvdcss
 libgsf
 libinput-tools
 libopenraw
-librime
 libva-nvidia-driver
 libwnck3
 linux-cachyos
@@ -269,7 +268,6 @@ vlc-plugins-all
 vpl-gpu-rt
 vulkan-intel
 waybar
-waydroid
 wayland-protocols
 wf-recorder
 wget

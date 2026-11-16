@@ -25,7 +25,7 @@ install_local_packages() {
             return 1
         fi
         echo "从仓库构建并安装本地包 $pkg..."
-        (cd "$package_dir" && makepkg --syncdeps --install --needed)
+        (cd "$package_dir" && makepkg --cleanbuild --syncdeps --install --needed)
     done < "$DOTFILES_DIR/localpkglist.txt"
 }
 

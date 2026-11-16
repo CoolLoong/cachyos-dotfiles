@@ -7,6 +7,7 @@ clash-verge-rev-bin
 clipboard-sync
 debtap
 fcitx5-themes-candlelight
+fcitx5-wetypex
 fcl
 feishu-bin
 google-chrome
@@ -23,7 +24,6 @@ ogre-docs-1.9
 openai-codex-bin
 python-rocker-git
 redisinsight-bin
-rime-ice-git
 ruby2.7
 rustdesk-bin
 sddm-catppuccin-git
@@ -31,6 +31,7 @@ spotify
 termua-bin
 ttf-wps-fonts
 visual-studio-code-bin
+waydroid-nvidia-bin
 waydroid-script-git
 windterm-bin
 wps-office
