@@ -49,6 +49,7 @@ text/csv=wps-office-et.desktop
 x-scheme-handler/codeg=codeg-handler.desktop
 inode/directory=tern.desktop
 application/pdf=com.google.Chrome.desktop
+x-scheme-handler/antigravity=antigravity.desktop
 
 [Added Associations]
 text/x-log=code.desktop;dev.zed.Zed.desktop;
@@ -74,3 +75,4 @@ image/png=oculante.desktop;
 text/x-chdr=dev.zed.Zed.desktop;
 text/csv=wps-office-et.desktop;
 application/pdf=com.google.Chrome.desktop;
+x-scheme-handler/antigravity=antigravity.desktop;

@@ -72,7 +72,7 @@
 "radius_bottom_right" = 6
 "concave_edge_corners" = false
 "capsule" = true
-"capsule_fill" = "surface_variant"
+"capsule_fill" = "surface_container"
 "capsule_opacity" = 1
 "capsule_thickness" = 0.96
 "capsule_padding" = 6.0
@@ -115,7 +115,6 @@ capsule_padding = 12.0
 "font_weight" = 700
 "labels_only_when_occupied" = true
 "hide_when_empty" = false
-"show_all_outputs" = false
 "focused_color" = "primary"
 "occupied_color" = "secondary"
 "empty_color" = "secondary"

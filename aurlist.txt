@@ -1,4 +1,7 @@
+9router-rs-git
 aliyunpan-go-bin
+antigravity
+antigravity-cli
 apifox-bin
 blender-bin
 bmaptool
@@ -11,7 +14,6 @@ fcitx5-wetypex
 fcl
 feishu-bin
 google-chrome
-jetbrains-toolbox
 libccd
 libdart
 libtiff5
@@ -22,13 +24,16 @@ octomap
 ogre-1.9
 ogre-docs-1.9
 openai-codex-bin
+pear-desktop-bin
 python-rocker-git
+rebased-bin
 redisinsight-bin
 ruby2.7
 rustdesk-bin
 sddm-catppuccin-git
 spotify
 termua-bin
+tern-fm
 ttf-wps-fonts
 visual-studio-code-bin
 waydroid-nvidia-bin
