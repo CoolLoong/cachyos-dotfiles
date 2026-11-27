@@ -1,30 +1,32 @@
 pkgname=noctalia-local-patches
-pkgver=5.5.0.p1
-pkgrel=2
-pkgdesc='Independent Noctalia 5.5.0 desktop usability patches'
+pkgver=5.6.0.p1
+pkgrel=1
+pkgdesc='Independent Noctalia 5.6.0 desktop usability patches'
 arch=('x86_64')
 url='https://github.com/noctalia-dev/noctalia'
 license=('MIT')
-depends=('noctalia>=5.5.0' 'python' 'systemd')
+depends=('noctalia>=5.6.0' 'python' 'systemd')
 makedepends=('clang' 'meson' 'ninja' 'pkgconf' 'wayland-protocols' 'nlohmann-json' 'stb')
 optdepends=('niri: autostart switching with noctalia-patches')
 options=('!debug' '!lto')
-_commit=c2573248a89470383e41b8e1ac432424691cbc1f
+_commit=a5444b9a2c2bc7c1aed5c59298a268e45de14055
 source=(
-  "noctalia-c257324.tar.gz::https://codeload.github.com/noctalia-dev/noctalia/tar.gz/${_commit}"
+  "noctalia-a5444b9.tar.gz::https://codeload.github.com/noctalia-dev/noctalia/tar.gz/${_commit}"
   '0001-local-desktop-patches.patch'
   'noctalia-patched'
   'noctalia-patches'
+  'noctalia-shell-patched.service'
   'control.py'
   'README.txt'
 )
 sha256sums=(
-  '41a1ec7337195e2a9bfca5fe93358fa46235b10187cbd5ae9dbe2e7710428afe'
-  '1084e675d61feff24d12a700c4d6ba8c76c13d897d4a3a3673cb31533089b4ef'
-  '42ed1cf114a10c4af4aba98a49911367bd4a8a3c9cbd4a01c1b965b776225780'
-  '8fac7c14ce0a54922bd476290c392c150295c1f507b034c296fdafb8a417f38c'
-  '4d61e0f74c2234e79dd8282c79804e125ad046f93383c2cac4d90713f0204433'
-  '1fed5519fbaf84fe094126a7d160f42cbb3bcf5f839d3ea2852f3e5c629f39d9'
+  '334e6694b4a644020cc11220d2f73d967a934dd43886de0e2d16075eb3687915'
+  '6790b953dc61e666f34dc92b4c98934e94450c36dec9127bc1e333f21f345a36'
+  '4081eb3ad78f1b681edd78b7881bcf2a9d0b069cb7d2fdcdea1865b5387c9c26'
+  '295b8087b28b978e2261825b947989aeb5135302666b077e19079df8ff7f14f3'
+  'c6d3f10e855b8bdf18617bb89e7598711f8c9c86ae408fc872771be7b5f57b80'
+  'aa67e096c6b81464cc29b329dcce56ac865b4de05e8ba620f437df3543ff1274'
+  'e9f4f03a4904dcf93f83a1d3bbf2f62a4e881ed17a22b825631f84c5f6d048c5'
 )
 
 prepare() {
@@ -57,12 +59,16 @@ check() {
   local assets="${srcdir}/noctalia-assets"
   test -s "${assets}/fonts/noctalia-tabler.ttf"
   test -s "${assets}/fonts/tabler.json"
-  env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 NOCTALIA_ASSETS_DIR="${assets}" \
+  env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 \
+    NOCTALIA_APP_ASSETS_DIR="${assets}" \
+    NOCTALIA_LIBRARY_ASSETS_DIR="${assets}" \
+    NOCTALIA_ASSETS_DIR="${assets}" \
     meson test -C "${srcdir}/build" --no-rebuild button_layout
   clang++ -std=c++23 -I"${srcdir}/noctalia-${_commit}/src" -I"${srcdir}/noctalia-${_commit}/lib" \
     "${srcdir}/noctalia-${_commit}/tests/local_desktop_patches_test.cpp" \
     $(pkg-config --cflags --libs sdbus-c++) -o "${srcdir}/local_desktop_patches_test"
   "${srcdir}/local_desktop_patches_test"
+  python3 "${startdir}/tests/test_control.py"
 }
 
 package() {
@@ -73,6 +79,7 @@ package() {
   install -Dm644 "${srcdir}/control.py" "${private}/control.py"
   install -Dm755 "${srcdir}/noctalia-patched" "${pkgdir}/usr/bin/noctalia-patched"
   install -Dm755 "${srcdir}/noctalia-patches" "${pkgdir}/usr/bin/noctalia-patches"
+  install -Dm644 "${srcdir}/noctalia-shell-patched.service" "${pkgdir}/usr/lib/systemd/user/noctalia-shell-patched.service"
   install -Dm644 "${srcdir}/README.txt" "${pkgdir}/usr/share/doc/${pkgname}/README.txt"
   install -Dm644 "${srcdir}/0001-local-desktop-patches.patch" "${pkgdir}/usr/share/doc/${pkgname}/0001-local-desktop-patches.patch"
   install -Dm644 "${srcdir}/noctalia-${_commit}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"

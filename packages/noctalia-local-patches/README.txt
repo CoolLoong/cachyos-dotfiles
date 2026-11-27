@@ -1,6 +1,6 @@
-Noctalia 独立桌面补丁包 5.5.0.p1
+Noctalia 独立桌面补丁包 5.6.0.p1
 
-基于官方 Noctalia v5.5.0，提交 c2573248a89470383e41b8e1ac432424691cbc1f。
+基于官方 Noctalia v5.6.0，提交 a5444b9a2c2bc7c1aed5c59298a268e45de14055。
 
 包含的修改
 1. 网络页独立显示物理有线网卡，包括未插网线、连接中、已连接、速率、IP 和 MAC。
@@ -28,7 +28,8 @@ Noctalia 独立桌面补丁包 5.5.0.p1
 点击网络偏好按钮会修改 NetworkManager 的连接配置，切回官方版后仍保留这些系统偏好。
 
 安装
-sudo pacman -U ./noctalia-local-patches-5.5.0.p1-2-x86_64.pkg.tar.zst
+sudo pacman -U ./noctalia-local-patches-5.6.0.p1-1-x86_64.pkg.tar.zst
+无 root 权限时可执行 ./update.sh local --user 部署到 ~/.local/lib/noctalia-local-patches。
 
 切换到补丁版
 noctalia-patches enable
@@ -52,6 +53,6 @@ noctalia-patches disable
 构建从上述上游提交的源码归档开始，严格应用 0001-local-desktop-patches.patch。
 源码归档和补丁均由 SHA-256 校验。上游升级时同步更新提交、补丁和 .SRCINFO。
 编译默认并发为 2，避免大幅增加内存压力；内存充足时可用 NOCTALIA_BUILD_JOBS 调整。
-官方后续升级不会自动改写补丁包；若共享库 ABI 变化，补丁包可能需要重新构建。
+官方后续升级不会自动改写补丁包。共享库 ABI 变化使补丁二进制无法加载时，noctalia-patched 自动改用 /usr/bin/noctalia 启动并读取独立配置目录，同时发送桌面通知提示执行 ./update.sh local 重建补丁；运行 ./update.sh system 升级系统后会自动检测并重编失效的本地补丁包。
 
 本包提供软件显示和连接控制，不修改网卡驱动。

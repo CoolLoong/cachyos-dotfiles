@@ -1,7 +1,13 @@
 # Noctalia 本地补丁版本
 
-当前上游：Noctalia v5.5.0，提交 `c2573248a89470383e41b8e1ac432424691cbc1f`。
+当前上游：Noctalia v5.6.0，提交 `a5444b9a2c2bc7c1aed5c59298a268e45de14055`。
 `PKGBUILD` 和 `.SRCINFO` 记录源码来源及 SHA-256；补丁包独立安装到 `/usr/lib/noctalia-local-patches/`。
+
+## 5.6.0.p1-1 (2026-11-27)
+
+- 升级构建基线至官方 v5.6.0，适配 `Segmented` 圆角接口、托盘抽屉关闭接口与 `NOCTALIA_APP_ASSETS_DIR` 资源环境变量。
+- `control.py` 启动前检查补丁二进制运行状态，支持 `~/.local/lib/noctalia-local-patches` 与系统目录双前缀择优；共享库升级导致补丁二进制无法加载时，改用 `/usr/bin/noctalia` 启动并读取独立配置目录。
+- 随包安装 `noctalia-shell-patched.service` 用户服务，`update.sh` 在系统升级后检测失效二进制并自动重编。
 
 ## 5.5.0.p1-2 — 2026-11-16
 

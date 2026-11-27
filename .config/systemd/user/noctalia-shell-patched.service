@@ -1,0 +1,13 @@
+[Unit]
+Description=Noctalia patched desktop shell
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=exec
+ExecStart=/bin/sh -c 'USER_CTRL="$HOME/.local/lib/noctalia-local-patches/control.py"; SYS_CTRL="/usr/lib/noctalia-local-patches/control.py"; if [ -f "$USER_CTRL" ] && { [ ! -f "$SYS_CTRL" ] || [ "$USER_CTRL" -nt "$SYS_CTRL" ]; }; then exec python3 "$USER_CTRL" run; elif [ -f "$SYS_CTRL" ]; then exec python3 "$SYS_CTRL" run; else exec /usr/bin/noctalia; fi'
+Restart=on-failure
+RestartSec=3
+Slice=app.slice

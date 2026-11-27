@@ -1,2 +1,11 @@
 #!/bin/sh
-exec python3 "${NOCTALIA_PATCHES_PREFIX:-/usr/lib/noctalia-local-patches}/control.py" "$@"
+if [ -n "${NOCTALIA_PATCHES_PREFIX:-}" ]; then
+  exec python3 "${NOCTALIA_PATCHES_PREFIX}/control.py" "$@"
+fi
+USER_CTRL="${HOME}/.local/lib/noctalia-local-patches/control.py"
+SYS_CTRL="/usr/lib/noctalia-local-patches/control.py"
+if [ -f "$USER_CTRL" ] && { [ ! -f "$SYS_CTRL" ] || [ "$USER_CTRL" -nt "$SYS_CTRL" ]; }; then
+  exec python3 "$USER_CTRL" "$@"
+fi
+exec python3 "$SYS_CTRL" "$@"
+

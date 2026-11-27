@@ -11,7 +11,9 @@ import subprocess
 import sys
 import time
 
-PREFIX = Path(os.environ.get('NOCTALIA_PATCHES_PREFIX', '/usr/lib/noctalia-local-patches'))
+SYSTEM_PREFIX = Path('/usr/lib/noctalia-local-patches')
+USER_PREFIX = Path.home() / '.local/lib/noctalia-local-patches'
+PREFIX = Path(os.environ.get('NOCTALIA_PATCHES_PREFIX', str(SYSTEM_PREFIX)))
 HOME = Path.home()
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', HOME / '.config'))
 STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state'))
@@ -21,6 +23,7 @@ STATE_ROOT = STATE / 'noctalia-local-patches'
 DATA_ROOT = DATA / 'noctalia-local-patches'
 PATCHED = PREFIX / 'bin/noctalia'
 OFFICIAL = Path('/usr/bin/noctalia')
+OFFICIAL_ASSETS = Path('/usr/share/noctalia/assets')
 AUTOSTART = 'spawn-sh-at-startup "if command -v noctalia-patched >/dev/null 2>&1; then exec noctalia-patched; else exec noctalia; fi"'
 
 
@@ -53,18 +56,68 @@ def initialize():
             (DATA_ROOT / 'noctalia').mkdir(parents=True)
 
 
-def patched_environment():
+def is_binary_healthy(binary, allow_official_link=False):
+    try:
+        if not binary.is_file():
+            return False
+        if not allow_official_link and OFFICIAL.exists() and binary.resolve() == OFFICIAL.resolve():
+            return False
+        result = subprocess.run([str(binary), '--version'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+        return result.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def resolve_runtime():
+    explicit = os.environ.get('NOCTALIA_PATCHES_PREFIX')
+    if explicit:
+        prefix = Path(explicit)
+        binary = prefix / 'bin/noctalia'
+        if is_binary_healthy(binary, allow_official_link=True):
+            return binary, prefix / 'share/noctalia/assets', False
+    else:
+        healthy = [p for p in (USER_PREFIX, SYSTEM_PREFIX) if is_binary_healthy(p / 'bin/noctalia')]
+        if healthy:
+            healthy.sort(key=lambda p: (p / 'bin/noctalia').stat().st_mtime, reverse=True)
+            best = healthy[0]
+            return best / 'bin/noctalia', best / 'share/noctalia/assets', False
+    if is_binary_healthy(OFFICIAL, allow_official_link=True):
+        return OFFICIAL, OFFICIAL_ASSETS, True
+    raise RuntimeError('未找到可运行的 Noctalia 二进制文件。')
+
+
+def patched_environment(assets_dir=None):
+    assets = str(assets_dir if assets_dir is not None else (PREFIX / 'share/noctalia/assets'))
     environment = dict(os.environ)
     environment['NOCTALIA_CONFIG_HOME'] = str(CONFIG_ROOT)
     environment['NOCTALIA_STATE_HOME'] = str(STATE_ROOT)
     environment['NOCTALIA_DATA_HOME'] = str(DATA_ROOT)
-    environment['NOCTALIA_ASSETS_DIR'] = str(PREFIX / 'share/noctalia/assets')
+    environment['NOCTALIA_APP_ASSETS_DIR'] = assets
+    environment['NOCTALIA_LIBRARY_ASSETS_DIR'] = assets
+    environment['NOCTALIA_ASSETS_DIR'] = assets
     return environment
+
+
+def notify_fallback():
+    print('警告：Noctalia 本地补丁二进制无法运行，已改用官方版启动。', file=sys.stderr, flush=True)
+    if shutil.which('notify-send'):
+        subprocess.Popen(
+            [
+                'sh',
+                '-c',
+                'sleep 4; notify-send -a Noctalia "Noctalia 本地补丁待重编" '
+                '"系统库更新后补丁二进制无法加载，当前使用官方版和独立配置运行。请执行 ./update.sh local" >/dev/null 2>&1 || true',
+            ],
+            start_new_session=True,
+        )
 
 
 def launch_arguments(arguments):
     initialize()
-    os.execve(PATCHED, [str(PATCHED), *arguments], patched_environment())
+    executable, assets, fallback = resolve_runtime()
+    if fallback and not arguments:
+        notify_fallback()
+    os.execve(executable, [str(executable), *arguments], patched_environment(assets))
 
 
 def compositor_config():
@@ -104,7 +157,13 @@ def change_autostart(enable):
 
 
 def shell_processes():
-    programs = {str(OFFICIAL.resolve()), str(PATCHED.resolve())}
+    programs = set()
+    for candidate in (OFFICIAL, SYSTEM_PREFIX / 'bin/noctalia', USER_PREFIX / 'bin/noctalia', PATCHED):
+        try:
+            if candidate.exists():
+                programs.add(str(candidate.resolve()))
+        except OSError:
+            pass
     result = []
     for entry in Path('/proc').glob('[0-9]*'):
         try:
@@ -118,6 +177,7 @@ def shell_processes():
 def stop_shells():
     for unit in ['noctalia-shell.service', 'noctalia-shell-patched.service', 'noctalia-patches-preview.service']:
         subprocess.run(['systemctl', '--user', 'stop', unit], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(['systemctl', '--user', 'reset-failed', unit], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for pid in shell_processes():
         try:
             os.kill(pid, signal.SIGTERM)
@@ -132,13 +192,24 @@ def stop_shells():
 
 def start_shell(patched):
     unit = 'noctalia-shell-patched.service' if patched else 'noctalia-shell.service'
-    executable = PREFIX / 'bin/noctalia' if patched else OFFICIAL
-    command = ['systemd-run', '--user', '--unit=' + unit, '--collect', '--property=PartOf=graphical-session.target']
     if patched:
-        for name in ['NOCTALIA_CONFIG_HOME', 'NOCTALIA_STATE_HOME', 'NOCTALIA_DATA_HOME', 'NOCTALIA_ASSETS_DIR']:
-            command.append('--setenv=' + name + '=' + patched_environment()[name])
-    command.append(str(executable))
-    run(command)
+        executable, assets, _ = resolve_runtime()
+        env = patched_environment(assets)
+    else:
+        executable = OFFICIAL
+        env = dict(os.environ)
+    user_unit = CONFIG / 'systemd/user/noctalia-shell-patched.service'
+    sys_unit = Path('/usr/lib/systemd/user/noctalia-shell-patched.service')
+    if patched and (user_unit.is_file() or sys_unit.is_file()):
+        run(['systemctl', '--user', 'daemon-reload'])
+        run(['systemctl', '--user', 'start', unit])
+    else:
+        command = ['systemd-run', '--user', '--unit=' + unit, '--collect', '--property=PartOf=graphical-session.target']
+        if patched:
+            for name in ['NOCTALIA_CONFIG_HOME', 'NOCTALIA_STATE_HOME', 'NOCTALIA_DATA_HOME', 'NOCTALIA_APP_ASSETS_DIR', 'NOCTALIA_LIBRARY_ASSETS_DIR', 'NOCTALIA_ASSETS_DIR']:
+                command.append('--setenv=' + name + '=' + env[name])
+        command.append(str(executable))
+        run(command)
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
         active = subprocess.run(['systemctl', '--user', 'is-active', '--quiet', unit]).returncode == 0
@@ -157,7 +228,8 @@ def start_shell(patched):
 def switch(patched):
     if patched:
         initialize()
-        run([str(PATCHED), 'config', 'validate'], env=patched_environment())
+        executable, assets, _ = resolve_runtime()
+        run([str(executable), 'config', 'validate'], env=patched_environment(assets))
     change_autostart(patched)
     try:
         stop_shells()
@@ -188,7 +260,34 @@ def main():
     elif args.command == 'disable':
         switch(False)
     else:
-        print(json.dumps({'prefix': str(PREFIX), 'config': str(CONFIG_ROOT / 'noctalia'), 'state': str(STATE_ROOT / 'noctalia'), 'running_pids': shell_processes(), 'autostart_patched': compositor_config().exists() and AUTOSTART in compositor_config().read_text()}, ensure_ascii=False, indent=2))
+        try:
+            executable, assets, fallback = resolve_runtime()
+            active_binary = str(executable)
+            active_assets = str(assets)
+        except RuntimeError:
+            active_binary = None
+            active_assets = None
+            fallback = True
+        print(
+            json.dumps(
+                {
+                    'prefix': str(PREFIX),
+                    'active_binary': active_binary,
+                    'active_assets': active_assets,
+                    'fallback_active': fallback,
+                    'config': str(CONFIG_ROOT / 'noctalia'),
+                    'state': str(STATE_ROOT / 'noctalia'),
+                    'running_pids': shell_processes(),
+                    'autostart_patched': compositor_config().exists()
+                    and (
+                        AUTOSTART in compositor_config().read_text()
+                        or 'noctalia-shell-patched.service' in compositor_config().read_text()
+                    ),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
 
 
 if __name__ == '__main__':

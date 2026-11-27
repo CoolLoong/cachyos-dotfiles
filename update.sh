@@ -5,16 +5,48 @@ DOTFILES_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 usage() {
     echo "用法: $0 [模式]"
-    echo "  system    更新系统和 AUR 软件包（默认）"
-    echo "  pkg       仅安装/更新 pkglist.txt 中的软件包（不升级系统）"
-    echo "  aur       从 aurlist.txt 安装 AUR 软件包"
-    echo "  local     从 packages/ 构建并安装 localpkglist.txt 中的本地包"
+    echo "  system         更新系统和 AUR 软件包，并在共享库升级后自动重编失效本地包（默认）"
+    echo "  pkg            仅安装/更新 pkglist.txt 中的软件包（不升级系统）"
+    echo "  aur            从 aurlist.txt 安装 AUR 软件包"
+    echo "  local [--user] 从 packages/ 构建并安装 localpkglist.txt 中的本地包（--user 免 sudo 装入用户目录）"
     exit 1
 }
 
 MODE="${1:-system}"
+SUBARG="${2:-}"
+
+deploy_noctalia_user_prefix() {
+    local package_dir="$1"
+    local archive
+    archive="$(ls -t "$package_dir"/noctalia-local-patches-*.pkg.tar.zst 2>/dev/null | head -n 1)"
+    if [[ -z "$archive" ]]; then
+        echo "错误：未找到构建产物 pkg.tar.zst" >&2
+        return 1
+    fi
+    local tmpdir
+    tmpdir="$(mktemp -d)"
+    tar --zstd -xf "$archive" -C "$tmpdir"
+    local target="$HOME/.local/lib/noctalia-local-patches"
+    rm -rf "$target"
+    mkdir -p "$(dirname "$target")" "$HOME/.local/bin"
+    cp -a "$tmpdir/usr/lib/noctalia-local-patches" "$target"
+    install -Dm755 "$tmpdir/usr/bin/noctalia-patched" "$HOME/.local/bin/noctalia-patched"
+    install -Dm755 "$tmpdir/usr/bin/noctalia-patches" "$HOME/.local/bin/noctalia-patches"
+    rm -rf "$tmpdir"
+    echo "已将 noctalia-local-patches 部署至用户前缀：$target"
+}
+
+restart_noctalia_if_active() {
+    if systemctl --user is-active --quiet noctalia-shell-patched.service 2>/dev/null; then
+        systemctl --user daemon-reload
+        systemctl --user restart noctalia-shell-patched.service
+        echo "已重启 noctalia-shell-patched.service"
+    fi
+}
 
 install_local_packages() {
+    local force_rebuild="${1:-0}"
+    local user_only="${2:-0}"
     local pkg
     local package_dir
     while IFS= read -r pkg || [[ -n "$pkg" ]]; do
@@ -24,9 +56,41 @@ install_local_packages() {
             echo "错误：本地包 $pkg 缺少 PKGBUILD"
             return 1
         fi
-        echo "从仓库构建并安装本地包 $pkg..."
-        (cd "$package_dir" && makepkg --cleanbuild --syncdeps --install --needed)
+        echo "从仓库构建本地包 $pkg..."
+        local flags=(--cleanbuild --syncdeps)
+        (( force_rebuild )) && flags+=(--force)
+        if (( user_only )) || { [[ ! -t 0 ]] && ! sudo -n true 2>/dev/null; }; then
+            (cd "$package_dir" && makepkg "${flags[@]}")
+            if [[ "$pkg" == "noctalia-local-patches" ]]; then
+                deploy_noctalia_user_prefix "$package_dir"
+                restart_noctalia_if_active
+            fi
+        else
+            (( ! force_rebuild )) && flags+=(--needed)
+            (cd "$package_dir" && makepkg "${flags[@]}" --install)
+            if [[ "$pkg" == "noctalia-local-patches" ]]; then
+                rm -rf "$HOME/.local/lib/noctalia-local-patches"
+                restart_noctalia_if_active
+            fi
+        fi
     done < "$DOTFILES_DIR/localpkglist.txt"
+}
+
+rebuild_broken_local_packages() {
+    local broken=0
+    local bin
+    for bin in "$HOME/.local/lib/noctalia-local-patches/bin/noctalia" "/usr/lib/noctalia-local-patches/bin/noctalia"; do
+        if [[ -f "$bin" && ! -L "$bin" ]]; then
+            if ! "$bin" --version >/dev/null 2>&1; then
+                echo "检测到 $bin 因共享库升级失效，准备自动重编..."
+                broken=1
+                break
+            fi
+        fi
+    done
+    if (( broken )); then
+        install_local_packages 1 0
+    fi
 }
 
 case "$MODE" in
@@ -45,6 +109,8 @@ case "$MODE" in
             echo "正在更新 Rust 工具链..."
             rustup update
         fi
+
+        rebuild_broken_local_packages
 
         echo "更新完成！"
         ;;
@@ -95,7 +161,13 @@ case "$MODE" in
         echo "AUR 软件包安装完成！"
         ;;
     local)
-        install_local_packages
+        if [[ "$SUBARG" == "--user" ]]; then
+            install_local_packages 1 1
+        elif [[ -n "$SUBARG" ]]; then
+            usage
+        else
+            install_local_packages 0 0
+        fi
         echo "本地软件包安装完成！"
         ;;
     *)

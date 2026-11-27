@@ -61,7 +61,15 @@ fcitx5 -r -d
 ./sync.sh push  # 仓库配置 → 本机
 ```
 
-Noctalia 补丁的构建和维护见 [补丁文档](packages/noctalia-local-patches/README.txt)。
+## 系统更新与 Noctalia 补丁
+
+```bash
+./update.sh system        # 更新官方仓库、AUR 与 Rust，共享库升级后自动重编失效的本地补丁包
+./update.sh local         # 编译并安装本地补丁包 noctalia-local-patches
+./update.sh local --user  # 免 sudo 部署补丁到 ~/.local/lib/noctalia-local-patches 并重启服务
+```
+
+直接执行 `pacman -Syu` 导致补丁二进制缺少共享库时，`noctalia-patched` 会改用官方 `/usr/bin/noctalia` 启动并读取独立配置目录，同时发送桌面通知提醒重新编译。构建细节见 [补丁文档](packages/noctalia-local-patches/README.txt)。
 
 ## 常用命令
 
